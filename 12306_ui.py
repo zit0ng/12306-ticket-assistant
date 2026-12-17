@@ -234,22 +234,39 @@ class GrabApp:
             card, self.v_from,
             lambda anchor: self._open_station_popup(anchor, self.v_from, multi=False), width=16,
         )
-        self._put(card, 0, 2, "出发站 / 城市", from_wrap)
+        self._put(
+            card, 0, 2, "出发站 / 城市", from_wrap,
+            tip="出发站 / 城市：查票的出发范围。选城市（如 北京）会查该城市的所有车站；"
+                "选具体站（如 北京南）只查这个站。",
+        )
         to_wrap, self.e_to = self._picker(
             card, self.v_to,
             lambda anchor: self._open_station_popup(anchor, self.v_to, multi=False), width=18,
         )
-        self._put(card, 1, 0, "到达站 / 城市", to_wrap)
+        self._put(
+            card, 1, 0, "到达站 / 城市", to_wrap,
+            tip="到达站 / 城市：查票的目的地范围。选城市（如 上海）会查该城市的所有到达站；"
+                "选具体站（如 上海虹桥）只查这个站。",
+        )
         dep_wrap, self.e_dep = self._picker(
             card, self.v_dep,
             lambda anchor: self._open_station_popup(anchor, self.v_dep, multi=True), width=16,
         )
-        self._put(card, 1, 2, "出发站筛选", dep_wrap)
+        self._put(
+            card, 1, 2, "出发站筛选", dep_wrap,
+            tip="出发站筛选（可选）：只接受列表里的实际上车站，可多选；留空表示不额外过滤。"
+                "通常在“出发站 / 城市”选了城市时才有用；如果前面已经选了具体站，这里可以留空。"
+                "填写与前面不一致的具体站会过滤掉全部结果。",
+        )
         arr_wrap, self.e_arr = self._picker(
             card, self.v_arr,
             lambda anchor: self._open_station_popup(anchor, self.v_arr, multi=True), width=18,
         )
-        self._put(card, 2, 0, "到达站筛选", arr_wrap)
+        self._put(
+            card, 2, 0, "到达站筛选", arr_wrap,
+            tip="到达站筛选（可选）：只接受列表里的实际到达站，可多选；留空表示不额外过滤。"
+                "与“到达站 / 城市”重复时可以留空，填写不同车站会过滤掉全部结果。",
+        )
         self._hint(
             card, 3,
             "日期点击选择；出发/到达站和筛选项也点击选择：在弹出框里输入中文或拼音，按吻合度显示前 12 个站点。筛选项可多选，留空不限。",
