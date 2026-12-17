@@ -11,6 +11,12 @@ __pycache__/
 .venv/
 venv/
 
+# 打包产物
+build/
+dist/
+build_test/
+dist_test/
+
 # 临时与测试文件
 config._ui_once.json
 test_order_*.png

@@ -9,16 +9,28 @@
 
 > 建议组合用法：**开售那一秒用本脚本抢；没抢到立刻在 12306 App 提交候补兜底。** 官方公布的候补兑现成功率在 70% 以上（见文末来源）。
 
+## 直接运行（Windows，无需 Python）
+
+从 [Releases](https://github.com/zit0ng/12306-ticket-assistant/releases) 下载 `12306TicketAssistant.exe`，双击即可使用：
+
+- 单文件 exe 已内置 Python 解释器和 Playwright 驱动，目标电脑**不需要安装 Python、Playwright 或任何浏览器驱动**。
+- 浏览器使用电脑自带的 **Chrome 或 Edge**（Windows 10/11 默认自带 Edge）；首次启动需要等待几秒解包。
+- exe 带有管理员权限清单，启动时会弹出 UAC 提示，点“是”即以管理员身份运行。
+- 配置 `config.json`、登录态 `browser_data/`、缓存 `cache/` 都生成在 exe 所在目录；首次运行没有 `config.json` 时自动使用内置示例配置。
+- 仓库的 `dist/` 目录也会保留本地打包出来的 exe（打包产物不提交到 git）。
+
 ## 文件
 
 | 文件 | 说明 |
 | --- | --- |
-| `12306_ui.py` / `12306_ui.bat` | **图形界面**（推荐）；双击 bat 即可启动 |
-| `12306_grab.py` | 主程序（命令行，也可被界面调用） |
+| `12306TicketAssistant.exe` | **Windows 单文件程序**（Releases 下载；无需 Python；默认管理员启动） |
+| `12306_ui.py` / `12306_ui.bat` / `ui_main.py` | 源码方式启动图形界面（`ui_main.py` 是实现） |
+| `12306_grab.py` / `grab_core.py` | 命令行入口与核心实现（`12306_grab.py` 调用 `grab_core.py`） |
+| `app_entry.py` / `12306.spec` / `build_exe.bat` | PyInstaller 打包入口、配置和构建脚本 |
 | `config.example.json` | 示例配置（乘车人“奶龙”，示例路线 北京 → 上海，筛选到北京南 / 上海虹桥） |
 | `config.json` | 你的本地配置；不存在时自动读取示例，保存配置后生成（已加入 `.gitignore`） |
-| `start.bat` | 命令行方式启动（调用 `12306_grab.py`） |
-| `requirements.txt` | 依赖（Playwright；Pillow 可选） |
+| `start.bat` | 源码方式命令行启动（调用 `12306_grab.py`） |
+| `requirements.txt` | 源码运行依赖（Playwright；Pillow 可选；打包需要 PyInstaller） |
 | `LICENSE` | MIT 开源许可证 |
 | `ui_preview.png` 等 `ui_*.png` | 界面截图（演示数据已脱敏） |
 | `browser_data/`、`cache/` | 浏览器登录态与车站缓存（自动生成，已忽略） |
@@ -31,14 +43,16 @@
 - 本脚本 `start_time` 填的就是“开售那天的起售时间”，精确到秒。
   开售当天提前 **10–15 分钟**启动脚本、扫码登录，然后等它自己到点开抢。
 
-## 环境
+## 从源码运行（需要 Python）
 
-需要 Python 3.10+。首次使用执行：
+只有不使用 exe、直接运行源码时才需要 Python 3.10+：
 
 ```powershell
 pip install -r requirements.txt
 playwright install chromium
 ```
+
+需要自己打包 exe 时再执行 `pip install pyinstaller`。
 
 Pillow 只用于界面里的半透明感叹号图标；未安装时会自动用 Canvas 绘制替代。
 
@@ -64,14 +78,14 @@ Pillow 只用于界面里的半透明感叹号图标；未安装时会自动用 
 
 ![开抢与频率提示](ui_frequency_tips.png)
 
-双击 `12306_ui.bat`，或运行：
+双击 `12306TicketAssistant.exe`（打包版，推荐）或 `12306_ui.bat`（源码版），或源码方式运行：
 
 ```powershell
 cd 12306_grabbing
 python 12306_ui.py
 ```
 
-第一次运行如果目录里没有 `config.json`，界面会自动读取 `config.example.json` 作为演示配置；点“保存配置”或开始任务后写入 `config.json`。
+第一次运行如果目录里没有 `config.json`，界面会自动读取示例配置 `config.example.json` 作为演示配置；点“保存配置”或开始任务后写入 `config.json`。打包版读取内置示例，写到 exe 同目录。
 
 - 左侧表单：行程、车次与席别、乘车人与票种、学生优惠/残疾人座位提示默认回答、开抢时间与频率、高级选项（浏览器、登录态目录、dry_run、手动确认、无头）。保存时写回 `config.json`。
 - **乘车日期**：点击字段弹出月历（可翻月/翻年），点日期即可，不用手动输入格式。
@@ -83,7 +97,7 @@ python 12306_ui.py
 - 右侧：实时日志与状态；底部按钮：
   - **保存配置**：校验并写入 `config.json`。
   - **测试查询**：自动用无头浏览器查一次票，不登录、不下单，最长约 2 分钟。
-  - **开始抢票**：启动 `12306_grab.py`（正式流程，会打开浏览器；首次需扫码登录）。
+  - **开始抢票**：启动后台抢票任务（打包版调用同一个 exe 的命令行模式，源码版调用 `12306_grab.py`；正式流程会打开浏览器，首次需扫码登录）。
   - **停止**：结束子进程及其浏览器（任务树一起结束）。
 - 关闭界面时若任务仍在运行，会先询问是否停止并退出。
 - 界面和命令行共用同一份 `config.json`。
@@ -152,7 +166,7 @@ python 12306_ui.py
 
 - **提示“尚未进入 15 天预售期”**：还没到开售日。开售当天再启动，或把 `start_time` 设成开售时间后让它等待（不建议提前几天挂机）。
 - **确认订单页找不到乘车人**：`passengers` 姓名和 12306 常用联系人不一致；先看脚本打印的“页面乘车人”列表再改。
-- **确认页没有目标席别 / 页面结构变了**：把 `manual_confirm` 设为 `true`，脚本只做到点进确认订单页，剩下手动完成；或者根据日志调整 `12306_grab.py` 里的选择器。
+- **确认页没有目标席别 / 页面结构变了**：把 `manual_confirm` 设为 `true`，脚本只做到点进确认订单页，剩下手动完成；或者根据日志调整 `grab_core.py` 里的选择器。
 - **查询失败/要求验证**：可能查询太快或登录态失效。脚本会自动退避重试；登录态失效会提示重新扫码。
 - **学生票/儿童票**：票种由 `ticket_type` 决定（示例为成人票）；选学生票前确认乘车人已完成学生优惠资质核验且优惠区间覆盖行程，并核对确认页的票种是否正确。
 - **没有票了**：候补是官方队列表，脚本不会绕过它；脚本抢的是开售瞬间以及后续动态放出的余票。
@@ -188,6 +202,27 @@ python 12306_ui.py
 - GreasyFork 上搜“12306”可找到 Tampermonkey 抢票/助手脚本。
 
 本脚本与上面项目相比的区别：直接复用 12306 网页的登录会话与查询流程，结构更简单，重点做了**开售前等待 + 页面内高频查询 + 下单页自动勾选**这条最短路径，并且能随时改为 `manual_confirm` 手动确认。
+
+## 打包 Windows 可执行文件
+
+```powershell
+pip install pyinstaller
+python -m PyInstaller --noconfirm --clean 12306.spec
+```
+
+也可以双击 `build_exe.bat`。产物在 `dist\12306TicketAssistant.exe`。`12306.spec` 已配置：
+
+- 单文件打包，内置 Python 与 Playwright 驱动（exe 约 70 MB；浏览器仍使用系统 Chrome / Edge）；
+- 内嵌 `config.example.json`；本地存在 `cache/station_name.js` 时也一并打包；
+- 管理员清单：启动时请求管理员权限；
+- 同一个 exe 两种模式：无参数启动界面，带 `--config ...` 参数运行时执行后台查票/下单任务。
+
+需要打无管理员权限的测试版时：
+
+```powershell
+$env:BUILD_ADMIN='0'; $env:BUILD_NAME='12306TicketAssistant_test'
+python -m PyInstaller --noconfirm --clean 12306.spec --distpath dist_test --workpath build_test
+```
 
 ## 隐私
 
