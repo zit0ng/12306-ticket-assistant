@@ -1,6 +1,10 @@
+> 📢 **使用中如果出现问题（比如脚本失效），请第一时间在 [Issues](https://github.com/zit0ng/12306-ticket-assistant/issues) 留言。**
+
 # 12306 抢票助手（Playwright + Tkinter）
 
-[GitHub 仓库](https://github.com/zit0ng/12306-ticket-assistant)
+**[⬇️ 点击直接下载 Windows 版 12306TicketAssistant.exe](https://github.com/zit0ng/12306-ticket-assistant/releases/latest/download/12306TicketAssistant.exe)**（无需安装 Python，默认管理员启动）
+
+[GitHub 仓库](https://github.com/zit0ng/12306-ticket-assistant) · [Releases](https://github.com/zit0ng/12306-ticket-assistant/releases)
 
 在开售瞬间用脚本代替手速：自动查余票 → 点击“预订” → 在确认订单页勾选乘车人、选席别 → 提交订单。
 滑块/安全验证需要你在浏览器里手动完成，支付需要你手动完成。
@@ -11,7 +15,7 @@
 
 ## 直接运行（Windows，无需 Python）
 
-从 [Releases](https://github.com/zit0ng/12306-ticket-assistant/releases) 下载 `12306TicketAssistant.exe`，双击即可使用：
+点击 **[直接下载最新版 12306TicketAssistant.exe](https://github.com/zit0ng/12306-ticket-assistant/releases/latest/download/12306TicketAssistant.exe)**（或到 [Releases](https://github.com/zit0ng/12306-ticket-assistant/releases) 选择历史版本），双击即可使用：
 
 - 单文件 exe 已内置 Python 解释器和 Playwright 驱动，目标电脑**不需要安装 Python、Playwright 或任何浏览器驱动**。
 - 浏览器使用电脑自带的 **Chrome 或 Edge**（Windows 10/11 默认自带 Edge）；首次启动需要等待几秒解包。
