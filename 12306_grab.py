@@ -193,12 +193,20 @@ def load_stations(ctx, cache_file: Path) -> dict:
         text = raw.decode("utf-8", errors="replace")
 
     mapping: dict[str, str] = {}
+    city_first_code: dict[str, str] = {}
     for part in text.split("@")[1:]:
         fields = part.split("|")
         if len(fields) >= 3:
             name, code = fields[1].strip(), fields[2].strip()
             if name and code:
                 mapping.setdefault(name, code)
+            if len(fields) >= 8:
+                city = fields[7].strip()
+                if city and code and city not in city_first_code:
+                    city_first_code[city] = code
+    # 12306 会按同城展开查询：城市没有同名站时，用该城市第一个车站的 code 作为入口
+    for city, code in city_first_code.items():
+        mapping.setdefault(city, code)
     if not mapping:
         raise SystemExit("车站名称数据解析失败。")
     return mapping

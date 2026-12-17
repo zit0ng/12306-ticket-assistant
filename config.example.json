@@ -1,7 +1,7 @@
 {
   "date": "2026-12-29",
-  "from_station": "北京南",
-  "to_station": "上海虹桥",
+  "from_station": "北京",
+  "to_station": "上海",
   "departure_stations": [
     "北京南"
   ],

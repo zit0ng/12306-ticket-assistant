@@ -32,9 +32,14 @@ CONFIG_PATH = APP_DIR / "config.json"
 SCRIPT_PATH = APP_DIR / "12306_grab.py"
 TMP_TEST_CONFIG = APP_DIR / "config._ui_once.json"
 STATION_JS_URL = "https://kyfw.12306.cn/otn/resources/js/framework/station_name.js"
-POPULAR_STATIONS = [
+POPULAR_CITIES = [
     "北京", "上海", "广州", "深圳", "成都", "杭州", "南京", "武汉",
     "西安", "重庆", "天津", "苏州", "厦门", "郑州", "长沙", "沈阳",
+]
+POPULAR_STATIONS = [
+    "北京南", "北京西", "上海虹桥", "上海", "广州南", "深圳北", "成都东", "杭州东",
+    "南京南", "武汉", "西安北", "重庆北", "天津", "苏州", "厦门北", "郑州东",
+    "长沙南", "沈阳北",
 ]
 SEAT_TYPES = [
     "商务座", "特等座", "优选一等座", "一等座", "二等座",
@@ -65,6 +70,9 @@ class GrabApp:
         self._station_set: set[str] = set()
         self._station_pinyin: dict[str, str] = {}
         self._station_initials: dict[str, str] = {}
+        self._city_names: list[str] = []
+        self._city_set: set[str] = set()
+        self._city_station_map: dict[str, list[str]] = {}
 
         self._load_station_data()
         self._setup_style()
@@ -232,44 +240,52 @@ class GrabApp:
         self._put(card, 0, 0, "乘车日期", date_wrap)
         from_wrap, self.e_from = self._picker(
             card, self.v_from,
-            lambda anchor: self._open_station_popup(anchor, self.v_from, multi=False), width=16,
+            lambda anchor: self._open_station_popup(anchor, self.v_from, multi=False, city_only=True),
+            width=16,
         )
         self._put(
-            card, 0, 2, "出发站 / 城市", from_wrap,
-            tip="出发站 / 城市：查票的出发范围。选城市（如 北京）会查该城市的所有车站；"
-                "选具体站（如 北京南）只查这个站。",
+            card, 0, 2, "出发城市", from_wrap,
+            tip="出发城市：只选择城市；12306 查询会按同城展开（如 北京 会包含北京南、北京西等）。"
+                "想只接受某个/某些具体站，用“出发站筛选”。",
         )
         to_wrap, self.e_to = self._picker(
             card, self.v_to,
-            lambda anchor: self._open_station_popup(anchor, self.v_to, multi=False), width=18,
+            lambda anchor: self._open_station_popup(anchor, self.v_to, multi=False, city_only=True),
+            width=18,
         )
         self._put(
-            card, 1, 0, "到达站 / 城市", to_wrap,
-            tip="到达站 / 城市：查票的目的地范围。选城市（如 上海）会查该城市的所有到达站；"
-                "选具体站（如 上海虹桥）只查这个站。",
+            card, 1, 0, "到达城市", to_wrap,
+            tip="到达城市：只选择城市；12306 查询会按同城展开（如 上海 会包含上海虹桥、上海等）。"
+                "想只接受某个/某些具体到达站，用“到达站筛选”。",
         )
         dep_wrap, self.e_dep = self._picker(
             card, self.v_dep,
-            lambda anchor: self._open_station_popup(anchor, self.v_dep, multi=True), width=16,
+            lambda anchor: self._open_station_popup(
+                anchor, self.v_dep, multi=True, city_name=self.v_from.get()
+            ),
+            width=16,
         )
         self._put(
             card, 1, 2, "出发站筛选", dep_wrap,
-            tip="出发站筛选（可选）：只接受列表里的实际上车站，可多选；留空表示不额外过滤。"
-                "通常在“出发站 / 城市”选了城市时才有用；如果前面已经选了具体站，这里可以留空。"
-                "填写与前面不一致的具体站会过滤掉全部结果。",
+            tip="出发站筛选（可选）：从所选出发城市的车站里，只接受列表中的实际上车站，可多选；"
+                "留空表示该城市所有车站都接受。例如出发城市选 北京，这里选 北京南、北京西，就只接受这两站。",
         )
         arr_wrap, self.e_arr = self._picker(
             card, self.v_arr,
-            lambda anchor: self._open_station_popup(anchor, self.v_arr, multi=True), width=18,
+            lambda anchor: self._open_station_popup(
+                anchor, self.v_arr, multi=True, city_name=self.v_to.get()
+            ),
+            width=18,
         )
         self._put(
             card, 2, 0, "到达站筛选", arr_wrap,
-            tip="到达站筛选（可选）：只接受列表里的实际到达站，可多选；留空表示不额外过滤。"
-                "与“到达站 / 城市”重复时可以留空，填写不同车站会过滤掉全部结果。",
+            tip="到达站筛选（可选）：从所选到达城市的车站里，只接受列表中的实际到达站，可多选；"
+                "留空表示该城市所有到达站都接受。",
         )
         self._hint(
             card, 3,
-            "日期点击选择；出发/到达站和筛选项也点击选择：在弹出框里输入中文或拼音，按吻合度显示前 12 个站点。筛选项可多选，留空不限。",
+            "日期点击选择；出发/到达城市只选城市，筛选只选具体车站。点击后在弹出框里输入中文或拼音，"
+            "按吻合度显示前 12 个选项；筛选项可多选，留空不限。",
         )
 
         # 车次与席别
@@ -457,6 +473,8 @@ class GrabApp:
             except Exception:
                 raw = None
         names: set[str] = set()
+        cities: set[str] = set()
+        city_members: dict[str, list[str]] = {}
         if raw:
             text = None
             for enc in ("utf-8", "gb18030"):
@@ -477,8 +495,24 @@ class GrabApp:
                             self._station_pinyin[name] = fields[3].strip().lower()
                         if fields[4].strip():
                             self._station_initials[name] = fields[4].strip().lower()
+                    if len(fields) >= 8:
+                        city = fields[7].strip()
+                        if city:
+                            cities.add(city)
+                            if name:
+                                members = city_members.setdefault(city, [])
+                                if name not in members:
+                                    members.append(name)
         if not names:
             names.update(POPULAR_STATIONS)
+            names.update(POPULAR_CITIES)
+        if not cities:
+            cities.update(POPULAR_CITIES)
+        for city in cities:
+            city_members.setdefault(city, [])
+        self._city_names = sorted(cities)
+        self._city_set = cities
+        self._city_station_map = {c: sorted(v) for c, v in city_members.items()}
         self._station_names = sorted(names)
         self._station_set = names
 
@@ -536,22 +570,30 @@ class GrabApp:
                     score = max(score, 8000)
                 elif short.startswith(query):
                     score = max(score, 4200 - (len(short) - len(query)) * 6)
-        if score > 0 and name in POPULAR_STATIONS:
+        if score > 0 and (name in POPULAR_CITIES or name in POPULAR_STATIONS):
             score += 10
         return score
 
-    def _station_matches(self, query: str, selected: list[str], limit: int = 12) -> list[str]:
+    def _station_matches(self, query: str, selected: list[str], limit: int = 12,
+                         pool: list[str] | None = None,
+                         popular: list[str] | None = None) -> list[str]:
         q = self._normalize_station_query(query)
+        pool = pool if pool is not None else self._station_names
+        popular = popular if popular is not None else POPULAR_STATIONS
         if not q:
             result: list[str] = []
-            for name in list(selected) + POPULAR_STATIONS:
+            for name in selected:
                 if name and name not in result:
                     result.append(name)
+            pool_set = set(pool)
+            for name in popular:
+                if name in pool_set and name not in result:
+                    result.append(name)
             if not result:
-                result = self._station_names[:limit]
+                result = list(pool)[:limit]
             return result[:limit]
         scored = []
-        for name in self._station_names:
+        for name in pool:
             s = self._station_score(name, q)
             if s > 0:
                 scored.append((s, name))
@@ -676,9 +718,25 @@ class GrabApp:
             except Exception:
                 pass
 
-    def _open_station_popup(self, anchor, var, multi: bool = False) -> None:
-        """文本框下方的可搜索站点下拉框；multi=True 时支持多选。"""
+    def _open_station_popup(self, anchor, var, multi: bool = False,
+                            city_only: bool = False, city_name: str = "") -> None:
+        """文本框下方的可搜索下拉框：city_only=True 只列城市；否则列车站（可按城市限定）。"""
         self._close_popup()
+        if city_only:
+            pool = self._city_names
+            popular = POPULAR_CITIES
+            search_title = "搜索城市"
+        else:
+            pool = list(self._station_names)
+            members = self._city_station_map.get(city_name.strip(), []) if city_name else []
+            if members:
+                pool = list(members)
+            # 把已经选中的站保留在候选池里，方便取消勾选（即使它不属于当前城市）
+            for name in split_list(var.get()):
+                if name and name not in pool:
+                    pool.append(name)
+            popular = POPULAR_STATIONS
+            search_title = "搜索车站"
         popup = tk.Toplevel(self.root)
         popup.withdraw()
         popup.overrideredirect(True)
@@ -687,7 +745,9 @@ class GrabApp:
         outer.pack(fill="both", expand=True, padx=1, pady=1)
         search_row = tk.Frame(outer, bg=self.CARD)
         search_row.pack(fill="x", padx=8, pady=(8, 4))
-        tk.Label(search_row, text="搜索", bg=self.CARD, fg=self.MUTED, font=(FONT, 9)).pack(side="left", padx=(0, 6))
+        tk.Label(
+            search_row, text=search_title, bg=self.CARD, fg=self.MUTED, font=(FONT, 9)
+        ).pack(side="left", padx=(0, 6))
         svar = tk.StringVar()
         search = tk.Entry(
             search_row, textvariable=svar, relief="flat", bg="#F1F5F9", fg=self.TEXT,
@@ -729,7 +789,7 @@ class GrabApp:
             query = svar.get().strip()
             selected = current_value()
             selected_set = set(selected)
-            names = self._station_matches(query, selected, limit=12)
+            names = self._station_matches(query, selected, limit=12, pool=pool, popular=popular)
             state["items"] = names
             lb.delete(0, "end")
             for name in names:
@@ -788,7 +848,7 @@ class GrabApp:
         self._popup_list = lb
         self._popup_search = search
         popup.update_idletasks()
-        self._position_popup(popup, anchor, 300, popup.winfo_reqheight())
+        self._position_popup(popup, anchor, 360 if multi else 300, popup.winfo_reqheight())
         popup.deiconify()
         popup.lift()
         try:
@@ -1031,6 +1091,24 @@ class GrabApp:
         if not from_station or not to_station:
             messagebox.showerror("缺少城市", "请填写出发城市和到达城市。")
             return None
+        if from_station not in self._city_set:
+            messagebox.showerror("城市无效", f"“{from_station}”不是可选城市，请点击“出发城市”重新选择。")
+            return None
+        if to_station not in self._city_set:
+            messagebox.showerror("城市无效", f"“{to_station}”不是可选城市，请点击“到达城市”重新选择。")
+            return None
+        for label, city, var in (("出发站筛选", from_station, self.v_dep),
+                                 ("到达站筛选", to_station, self.v_arr)):
+            members = set(self._city_station_map.get(city, []))
+            if not members:
+                continue
+            invalid = [s for s in split_list(var.get()) if s not in members]
+            if invalid:
+                messagebox.showerror(
+                    "车站不在城市内",
+                    f"{label}里的 {'、'.join(invalid)} 不属于“{city}”，请重新选择筛选站。",
+                )
+                return None
         start_text = self.v_start.get().strip()
         if start_text:
             try:
